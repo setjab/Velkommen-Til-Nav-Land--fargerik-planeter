@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Velkommen til Nav Land</title>
+
+  <!-- Three.js + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --fg: #ffffff;
+      --bg: #000000;
+      --accent: #ffd700;
+      --title-size: clamp(32px, 5vw, 52px);
+      --subtitle-size: clamp(16px, 2.5vw, 22px);
+      --shadow-heavy: 0 25px 80px rgba(255,215,0,.35);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: radial-gradient(ellipse 1400px 1200px at 50% 20%, #1a0b2e 0%, #0f051d 35%, #000000 70%);
+      color: var(--fg);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Helvetica Neue", sans-serif;
+      overflow: hidden;
+    }
+    @keyframes shimmer {
+      0%, 100% { opacity: 0.9; }
+      50% { opacity: 1; }
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: start center;
+      padding-top: 40px;
+      pointer-events: none;
+      z-index: 10;
+      animation: shimmer 3s ease-in-out infinite;
+    }
+    .title {
+      text-align: center;
+      line-height: 1.3;
+      letter-spacing: 1px;
+      filter: drop-shadow(0 10px 40px rgba(255,215,0,.6));
+      user-select: none;
+    }
+    .title__main {
+      font-size: var(--title-size);
+      font-weight: 900;
+      background: linear-gradient(135deg, #ffd700 0%, #ffed4e 25%, #ff6b9d 50%, #c471ed 75%, #12c2e9 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 2px 10px rgba(255,215,0,.8);
+      animation: shimmer 4s ease-in-out infinite;
+    }
+    .title__sub {
+      margin-top: 10px;
+      font-size: var(--subtitle-size);
+      font-weight: 600;
+      background: linear-gradient(90deg, #a8edea 0%, #fed6e3 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      opacity: .95;
+    }
+    .footer-hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(255,255,255,.85);
+      letter-spacing: .5px;
+      pointer-events: none;
+      z-index: 10;
+      text-align: center;
+      padding: 10px 20px;
+      backdrop-filter: blur(12px);
+      background: linear-gradient(135deg, rgba(255,107,157,.15), rgba(196,113,237,.15));
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.2);
+      box-shadow: 0 8px 32px rgba(255,107,157,.25);
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <div class="title" aria-live="polite">
+      <div class="title__main">✨ Velkommen til Nav Land ✨</div>
+      <div class="title__sub">En dialogorientert enhet — mennesker før systemer</div>
+    </div>
+  </div>
+  <div class="footer-hint">🌟 Dra og flytt planeter • Roter scenen med musen • Se fargene endre seg! 🌟</div>
+
+  <script>
+    // ---------- KONFIG ----------
+    const EMPLOYEES = [
+      "Ann Kristin","Anita","Asgeir","Astrid","Bente","Christine","Eivind","Emma",
+      "Finn Erik","Grethe","Heidi","Henriette","Elin","Inger T","Karoline","Ketil",
+      "Mona","Settar","Silje","Ståle","Stian","Stina","Unni","Vibeke","Åshild"
+    ];
+
+    // Flere vakre fargepaletter inspirert av 2025 trender
+    const COLOR_PALETTES = [
+      // Cosmic Sunset
+      [0xff6b9d, 0xff8c42, 0xffd93d, 0x6bcf7f, 0x4d9de0, 0xc471ed, 0xff5e78, 0xe056fd],
+      // Neon Dreams
+      [0xff3366, 0xff9933, 0xffff00, 0x00ff99, 0x00ccff, 0x9966ff, 0xff6699, 0xff00ff],
+      // Ocean Aurora
+      [0x12c2e9, 0x00b4d8, 0x90e0ef, 0x48cae4, 0x00b4d8, 0x0096c7, 0x0077b6, 0x023e8a],
+      // Tropical Paradise
+      [0xff4081, 0xff6e40, 0xffab40, 0xffd740, 0x64ffda, 0x18ffff, 0xff40ef, 0xff4081],
+      // Mystical Forest
+      [0x06ffa5, 0x00ff88, 0x00e5ff, 0x3d5afe, 0x651fff, 0xd500f9, 0xff1744, 0xff5722],
+      // Galaxy Burst
+      [0xf953c6, 0xb91d73, 0xee4266, 0xff6b6b, 0xffd93d, 0x6bcf7f, 0x4d9de0, 0x9c27b0],
+      // Electric Sunrise
+      [0xff0080, 0xff8c00, 0xffd700, 0x7df9ff, 0x00ffff, 0xda70d6, 0xff1493, 0xffa500],
+      // Candy Pop
+      [0xff6ec7, 0xff9a9e, 0xfad0c4, 0xffeaa7, 0x74ebd5, 0xacb6e5, 0xfd79a8, 0xff97c1]
+    ];
+
+    let currentPaletteIndex = 0;
+
+    const CAMERA_START_Z = 420;
+    const ORBIT_BASE_RADIUS = 110;
+    const ORBIT_STEP = 12;
+    const PLANET_MIN = 12;
+    const PLANET_VAR = 5;
+
+    // ---------- SCENE ----------
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x000000, 0.00015);
+    
+    const camera = new THREE.PerspectiveCamera(
+      65,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      5000
+    );
+    camera.position.set(0, 100, CAMERA_START_Z);
+
+    const renderer = new THREE.WebGLRenderer({ 
+      antialias: true, 
+      powerPreference: "high-performance",
+      alpha: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.6;
+    controls.zoomSpeed = 0.7;
+    controls.minDistance = 100;
+    controls.maxDistance = 800;
+
+    // Forbedret belysning med fargede lys
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    
+    const keyLight = new THREE.DirectionalLight(0xffd700, 1.2);
+    keyLight.position.set(3, 6, 4);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xff6b9d, 0.6);
+    rimLight.position.set(-4, 3, -3);
+    scene.add(rimLight);
+
+    const accentLight = new THREE.PointLight(0xc471ed, 0.8, 600);
+    accentLight.position.set(0, 100, 0);
+    scene.add(accentLight);
+
+    const backLight = new THREE.DirectionalLight(0x00ffff, 0.4);
+    backLight.position.set(0, -2, -5);
+    scene.add(backLight);
+
+    // ---------- FORBEDREDE STJERNER MED FARGER ----------
+    const starLayers = [];
+    function addStarLayer(count, size, spread, baseOpacity, amp, speed, phase, colorShift = 0) {
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      
+      for (let i = 0; i < count; i++) {
+        positions[i * 3 + 0] = (Math.random() - 0.5) * spread;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * spread;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * spread;
+        
+        // Farget stjernehimmel
+        const hue = (Math.random() * 0.3 + colorShift) % 1;
+        const color = new THREE.Color().setHSL(hue, 0.7, 0.8);
+        colors[i * 3 + 0] = color.r;
+        colors[i * 3 + 1] = color.g;
+        colors[i * 3 + 2] = color.b;
+      }
+      
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      
+      const mat = new THREE.PointsMaterial({
+        size: size,
+        depthWrite: false,
+        transparent: true,
+        opacity: baseOpacity,
+        vertexColors: true,
+        blending: THREE.AdditiveBlending
+      });
+      
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+      starLayers.push({ points, mat, baseOpacity, amp, speed, phase });
+    }
+    
+    addStarLayer(1500, 1.5, 3500, 0.9, 0.2, 0.8, Math.random() * Math.PI * 2, 0.5);
+    addStarLayer(1000, 2.2, 3200, 0.7, 0.3, 1.2, Math.random() * Math.PI * 2, 0.7);
+    addStarLayer(600, 3.0, 3000, 0.6, 0.4, 1.6, Math.random() * Math.PI * 2, 0.2);
+
+    // ---------- FORBEDRET TEKST-SPRITE ----------
+    function makeLabelSprite(text, color = 0xffffff) {
+      const padX = 52, padY = 32;
+      const baseFont = 140;
+      const maxWidth = 1700;
+
+      const c = document.createElement("canvas");
+      c.width = 2048; c.height = 1024;
+      const g = c.getContext("2d");
+      g.imageSmoothingEnabled = true;
+
+      let fontSize = baseFont;
+      g.font = `800 ${fontSize}px Arial, sans-serif`;
+      while (g.measureText(text).width + padX * 2 > maxWidth && fontSize > 70) {
+        fontSize -= 6;
+        g.font = `800 ${fontSize}px Arial, sans-serif`;
+      }
+
+      const textW = g.measureText(text).width;
+      const boxW = Math.min(textW + padX * 2, c.width - 120);
+      const boxH = fontSize + padY * 2;
+      const boxX = (c.width - boxW) / 2;
+      const boxY = (c.height - boxH) / 2;
+
+      // Gradient bakgrunn
+      const gradient = g.createLinearGradient(boxX, boxY, boxX + boxW, boxY + boxH);
+      gradient.addColorStop(0, "rgba(20,15,35,0.75)");
+      gradient.addColorStop(1, "rgba(40,25,60,0.75)");
+      g.fillStyle = gradient;
+      roundRect(g, boxX, boxY, boxW, boxH, 50);
+      g.fill();
+
+      // Farget border
+      const borderGradient = g.createLinearGradient(boxX, boxY, boxX + boxW, boxY + boxH);
+      const col = new THREE.Color(color);
+      borderGradient.addColorStop(0, `rgba(${col.r*255},${col.g*255},${col.b*255},0.8)`);
+      borderGradient.addColorStop(1, `rgba(${col.r*255},${col.g*255},${col.b*255},0.4)`);
+      g.strokeStyle = borderGradient;
+      g.lineWidth = 7;
+      g.stroke();
+
+      // Tekst med gradient
+      const textGradient = g.createLinearGradient(c.width/2 - textW/2, boxY, c.width/2 + textW/2, boxY + boxH);
+      textGradient.addColorStop(0, "#ffffff");
+      textGradient.addColorStop(0.5, `rgb(${col.r*255},${col.g*255},${col.b*255})`);
+      textGradient.addColorStop(1, "#ffffff");
+      
+      g.fillStyle = textGradient;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.shadowColor = `rgba(${col.r*255},${col.g*255},${col.b*255},0.9)`;
+      g.shadowBlur = 25;
+      g.fillText(text, c.width / 2, c.height / 2);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+
+      sprite.scale.set(150, 75, 1);
+      return sprite;
+    }
+    
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // ---------- PLANETER MED GLOW OG FARGEBYTTE ----------
+    const planetGroups = [];
+    const planetMeshes = [];
+    const planetGlows = [];
+    const orbitRadii = [];
+    
+    for (let i = 0; i < EMPLOYEES.length; i++) {
+      orbitRadii.push(ORBIT_BASE_RADIUS + i * ORBIT_STEP);
+    }
+
+    const sphereGeoCache = {};
+    function getSphereGeometry(size) {
+      const key = size | 0;
+      if (!sphereGeoCache[key]) sphereGeoCache[key] = new THREE.SphereGeometry(size, 36, 36);
+      return sphereGeoCache[key];
+    }
+
+    function getCurrentPalette() {
+      return COLOR_PALETTES[currentPaletteIndex];
+    }
+
+    EMPLOYEES.forEach((name, i) => {
+      const size = PLANET_MIN + Math.random() * PLANET_VAR;
+      const color = getCurrentPalette()[i % getCurrentPalette().length];
+
+      // Planet med emisjons-glow
+      const sphere = new THREE.Mesh(
+        getSphereGeometry(size),
+        new THREE.MeshStandardMaterial({
+          color,
+          roughness: 0.3,
+          metalness: 0.25,
+          emissive: color,
+          emissiveIntensity: 0.3
+        })
+      );
+
+      // Glow-effekt rundt planeten
+      const glowGeo = new THREE.SphereGeometry(size * 1.3, 24, 24);
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: color,
+        transparent: true,
+        opacity: 0.25,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending
+      });
+      const glow = new THREE.Mesh(glowGeo, glowMat);
+
+      const group = new THREE.Group();
+      group.add(glow);
+      group.add(sphere);
+
+      const label = makeLabelSprite(name, color);
+      label.position.set(0, size + 8, 0);
+      group.add(label);
+
+      // Point light for ekstra glow
+      const pointLight = new THREE.PointLight(color, 0.6, size * 8);
+      pointLight.position.set(0, 0, 0);
+      group.add(pointLight);
+
+      group.userData = {
+        angle: (i / EMPLOYEES.length) * Math.PI * 2,
+        orbitIndex: i,
+        radius: orbitRadii[i],
+        targetRadius: orbitRadii[i],
+        speed: 0.0018 + Math.random() * 0.0016,
+        sphere: sphere,
+        glow: glow,
+        label: label,
+        light: pointLight,
+        originalColor: color,
+        colorIndex: i % getCurrentPalette().length
+      };
+
+      planetGroups.push(group);
+      planetMeshes.push(sphere);
+      planetGlows.push(glow);
+      scene.add(group);
+    });
+
+    // ---------- FUNKSJONER FOR FARGEBYTTE ----------
+    function advanceOrbitIndex(idx) {
+      return (idx + 1) % orbitRadii.length;
+    }
+
+    function changePlanetColor(group) {
+      // Bytt til neste palett
+      const palette = getCurrentPalette();
+      group.userData.colorIndex = (group.userData.colorIndex + 1) % palette.length;
+      const newColor = palette[group.userData.colorIndex];
+      
+      // Oppdater alle farger smooth
+      const sphere = group.userData.sphere;
+      const glow = group.userData.glow;
+      const light = group.userData.light;
+      
+      sphere.material.color.setHex(newColor);
+      sphere.material.emissive.setHex(newColor);
+      glow.material.color.setHex(newColor);
+      light.color.setHex(newColor);
+      
+      // Oppdater label med ny farge
+      const oldLabel = group.userData.label;
+      const newLabel = makeLabelSprite(EMPLOYEES[planetGroups.indexOf(group)], newColor);
+      newLabel.position.copy(oldLabel.position);
+      group.remove(oldLabel);
+      group.add(newLabel);
+      group.userData.label = newLabel;
+    }
+
+    function cyclePalette() {
+      currentPaletteIndex = (currentPaletteIndex + 1) % COLOR_PALETTES.length;
+      console.log(`🎨 Bytte til palett ${currentPaletteIndex + 1}: ${['Cosmic Sunset','Neon Dreams','Ocean Aurora','Tropical Paradise','Mystical Forest','Galaxy Burst','Electric Sunrise','Candy Pop'][currentPaletteIndex]}`);
+    }
+
+    // ---------- INTERAKSJON (DRA-FLYTT) ----------
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let selectedGroup = null;
+    let dragOffset = new THREE.Vector3();
+    const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    function setMouse(ev) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function onPointerDown(ev) {
+      setMouse(ev);
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(planetMeshes, true);
+      if (hits.length) {
+        const sphere = hits[0].object;
+        selectedGroup = planetGroups.find(g => g.children.includes(sphere));
+        const normal = new THREE.Vector3(0, 1, 0);
+        dragPlane.setFromNormalAndCoplanarPoint(normal, selectedGroup.position);
+        const hitPoint = new THREE.Vector3();
+        raycaster.ray.intersectPlane(dragPlane, hitPoint);
+        dragOffset.copy(hitPoint).sub(selectedGroup.position);
+        controls.enabled = false;
+      }
+    }
+    
+    function onPointerMove(ev) {
+      if (!selectedGroup) return;
+      setMouse(ev);
+      raycaster.setFromCamera(mouse, camera);
+      const point = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(dragPlane, point)) {
+        selectedGroup.position.copy(point.sub(dragOffset));
+      }
+    }
+    
+    function onPointerUp() {
+      selectedGroup = null;
+      controls.enabled = true;
+    }
+
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+
+    // ---------- ANIMASJON ----------
+    let tStart = performance.now();
+    let lastPaletteCycle = 0;
+    const PALETTE_CYCLE_INTERVAL = 45000; // Bytt hovedpalett hver 45 sekund
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const t = (now - tStart) / 1000;
+
+      // Automatisk palett-bytte
+      if (now - lastPaletteCycle > PALETTE_CYCLE_INTERVAL) {
+        cyclePalette();
+        lastPaletteCycle = now;
+      }
+
+      // Twinkle stjerner
+      for (const layer of starLayers) {
+        const osc = Math.sin(t * layer.speed + layer.phase) * layer.amp;
+        const op = THREE.MathUtils.clamp(layer.baseOpacity + osc, 0.2, 1.0);
+        layer.mat.opacity = op;
+        layer.points.rotation.y += 0.00005;
+      }
+
+      // Roter fargede lys
+      accentLight.position.x = Math.sin(t * 0.3) * 150;
+      accentLight.position.z = Math.cos(t * 0.3) * 150;
+
+      // Planetbevegelser
+      for (const group of planetGroups) {
+        const ud = group.userData;
+
+        if (group !== selectedGroup) {
+          ud.angle += ud.speed;
+          
+          // Når 360° er nådd: bytt posisjon OG farge
+          if (ud.angle >= Math.PI * 2) {
+            ud.angle -= Math.PI * 2;
+            ud.orbitIndex = advanceOrbitIndex(ud.orbitIndex);
+            ud.targetRadius = orbitRadii[ud.orbitIndex];
+            
+            // FARGEBYTTE!
+            changePlanetColor(group);
+          }
+        }
+
+        // Smooth radius-overgang
+        ud.radius = THREE.MathUtils.lerp(ud.radius, ud.targetRadius, 0.03);
+
+        const x = Math.cos(ud.angle) * ud.radius;
+        const z = Math.sin(ud.angle) * ud.radius;
+        if (group !== selectedGroup) group.position.set(x, 0, z);
+
+        // Rotasjon for liv
+        group.rotation.y += 0.01;
+        
+        // Pulserende glow
+        const pulse = Math.sin(t * 2 + ud.angle) * 0.15 + 0.25;
+        ud.glow.material.opacity = pulse;
+        ud.sphere.material.emissiveIntensity = 0.3 + pulse * 0.3;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+
+    // ---------- RESPONSIVE ----------
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
